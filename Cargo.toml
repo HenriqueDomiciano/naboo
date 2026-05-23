@@ -1,0 +1,28 @@
+[package]
+name = "rp2040-project"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[dependencies]
+cortex-m = "0.7"
+cortex-m-rt = "0.7"
+
+embassy-executor = { version = "0.6", features = [
+    "arch-cortex-m",
+    "executor-thread",
+    "task-arena-size-32768",
+    "integrated-timers",
+] }
+
+embassy-time = "0.3"
+
+embassy-rp = { version = "0.2", features = [
+    "critical-section-impl",
+    "time-driver",
+] }
+
+panic-halt = "0.2"
+
+[profile.release]
+debug = 2
