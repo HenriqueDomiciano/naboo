@@ -1,0 +1,6 @@
+# cargo-generate.toml
+
+[template]
+ignore = [
+    "target",
+]
