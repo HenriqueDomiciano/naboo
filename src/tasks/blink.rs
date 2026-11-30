@@ -1,5 +1,5 @@
 use embassy_executor::Spawner;
-use embassy_rp::gpio::{Level, Output, Pin};
+use embassy_rp::gpio::Output;
 use embassy_time::{Duration, Timer};
 
 #[embassy_executor::task]
@@ -10,10 +10,6 @@ async fn blink_task(mut led: Output<'static>) {
     }
 }
 
-pub fn spawn(
-    spawner: Spawner,
-    pin: impl Pin,
-) -> Result<(), embassy_executor::SpawnError> {
-    let led = Output::new(pin, Level::Low);
-    spawner.spawn(blink_task(led))
+pub fn spawn(spawner: Spawner, pin: Output<'static>) {
+    spawner.spawn(blink_task(pin).expect("Error Spawning Blink"));
 }

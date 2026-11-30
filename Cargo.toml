@@ -1,28 +1,77 @@
+
 [package]
-name = "rp2040-project"
+name = "naboo"
 version = "0.1.0"
 edition = "2021"
 build = "build.rs"
 
 [dependencies]
+# Cortex-M
 cortex-m = "0.7"
 cortex-m-rt = "0.7"
 
-embassy-executor = { version = "0.6", features = [
-    "arch-cortex-m",
-    "executor-thread",
-    "task-arena-size-32768",
-    "integrated-timers",
-] }
+# Embassy - all from the same Git revision
+embassy-executor = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
+    features = [
+        "platform-cortex-m",
+        "executor-thread",
+        "defmt",
+    ]
+}
 
-embassy-time = "0.3"
+embassy-rp = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
+    features = [
+        "rp2040",
+        "time-driver",
+        "critical-section-impl",
+        "defmt",
+    ]
+}
 
-embassy-rp = { version = "0.2", features = [
-    "critical-section-impl",
-    "time-driver",
-] }
+embassy-time = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
+    features = ["defmt","defmt-timestamp-uptime"],
+}
 
-panic-halt = "0.2"
+embassy-sync = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
+    features = ["defmt"],
+}
+
+embassy-usb = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
+    features = [
+        "max-interface-count-4",
+        "defmt",
+    ]
+}
+
+# SCPI
+scpi = {
+    version = "1.0",
+    default-features = false,
+    features = ["arrayvec"]
+}
+arrayvec = { version = "0.7", default-features = false }
+
+# Embedded utilities
+heapless = "0.9.4"
+static_cell = "2.1.1"
+portable-atomic = { version = "1.15", features = ["critical-section"] }
+
+# Debugging
+defmt = "1"
+defmt-rtt = "1"
+panic-probe = { version = "1", features = ["print-defmt"] }
+
+
 
 [profile.release]
 debug = 2
