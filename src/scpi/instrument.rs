@@ -13,6 +13,7 @@ use scpi::{
 };
 pub const CHANNEL_COUNT: usize = 9;
 pub type GpioState = Signal<CriticalSectionRawMutex, Vec<Step, 256>>;
+pub type AbortSignal = Signal<CriticalSectionRawMutex, ()>;
 
 #[derive(Clone, Debug)]
 pub struct Step {
@@ -24,6 +25,7 @@ pub struct Instrument<'a> {
     pub queues: [Vec<Step, 256>; CHANNEL_COUNT],
     pub errors: ArrayVec<Error, 8>,
     pub signals: &'a [GpioState; CHANNEL_COUNT],
+    pub abort_signal: &'a [AbortSignal; CHANNEL_COUNT],
     pub gpio_bitmap: &'a AtomicU32,
     pub execution_bitmap: &'a AtomicU32,
 }
@@ -169,5 +171,52 @@ impl Command<Instrument<'_>> for CmdDigExecStateQuery {
     ) -> scpi::error::Result<()> {
         let mask = device.execution_bitmap.load(Ordering::Relaxed);
         resp.data(mask).finish()
+    }
+}
+
+pub struct CmdDigClearQueue;
+impl Command<Instrument<'_>> for CmdDigClearQueue {
+    fn event(
+        &self,
+        _device: &mut Instrument,
+        _ctx: &mut Context,
+        mut _params: Parameters,
+    ) -> scpi::error::Result<()> {
+        let channel = _params.next_data().unwrap_or(0);
+        if channel == 0 || channel > CHANNEL_COUNT {
+            return Err(Error::new(ErrorCode::IllegalParameterValue));
+        }
+        _device.queues[channel - 1].clear();
+        Ok(())
+    }
+}
+
+pub struct CmdDigAbort;
+impl Command<Instrument<'_>> for CmdDigAbort {
+    fn event(
+        &self,
+        _device: &mut Instrument,
+        _ctx: &mut Context,
+        mut _params: Parameters,
+    ) -> scpi::error::Result<()> {
+        let range = match _params.next_data() {
+            Ok(ch) => {
+                if ch == 0 || ch > CHANNEL_COUNT {
+                    return Err(Error::new(ErrorCode::IllegalParameterValue));
+                }
+                (ch - 1)..ch
+            }
+            Err(_) => 0..CHANNEL_COUNT,
+        };
+        for i in range {
+            _device.signals[i].reset();
+            if _device.execution_bitmap.load(Ordering::Relaxed) & (1 << i) != 0 {
+                _device.abort_signal[i].signal(());
+            }
+            _device
+                .execution_bitmap
+                .fetch_and(!(1u32 << i), Ordering::Relaxed);
+        }
+        Ok(())
     }
 }

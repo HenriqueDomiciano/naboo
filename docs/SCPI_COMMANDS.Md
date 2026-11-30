@@ -17,7 +17,7 @@ Queries the instrument identification string.
 
 ---
 
-### 2. `DIGital:ON` / `DIGital#:OFF`
+### 2. `DIGital:ON` / `DIGital:OFF`
 
 Appends a `Step` with `state = true` (`ON`) or `state = false` (`OFF`) to the specified channel's step queue.
 
@@ -99,7 +99,31 @@ Return the current state of execution via an bitmap
 * **Parameters**: None
 * **Behavior**: 
     * Shows the current execution state for each gpio
+---
 
+### 8. `DIGital:RESet`
+
+* **Type**: Event (command)
+* **Parameters**:
+  1. `channel` (`usize`, required in practice): 1-based channel number (`1..=9`). Defaults to `0` if omitted/unparsed, which fails validation.
+* **Behavior**:
+  * Validates `1 <= channel <= 9`.
+  * Resets the queue of that specific channel 
+  * Does not stop current execution
+* **Errors**:
+  * `ErrorCode::IllegalParameterValue` if `channel == 0` or `channel > 9`.
+
+---
+
+### 9. `DIGital:EXECute:ABORt`
+
+* **Type**: Event (command)
+* **Parameters**:
+  Optional: 
+  1. `channel` (`usize`, required in practice): 1-based channel number (`1..=9`). If not channel is passed all tasks gpio executions are aborted and the pins are drived low. 
+* **Behavior**:
+  * Abort specific channel or all current executing channels
+  * Set requested gpios to Low state
 
 ## Tree & Shorthand Notes
 

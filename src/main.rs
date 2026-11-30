@@ -19,7 +19,10 @@ mod drivers;
 mod scpi;
 mod tasks;
 
-use crate::scpi::instrument::{CmdDigExecStateQuery, CmdDigQueueQuery, CHANNEL_COUNT};
+use crate::scpi::instrument::{
+    AbortSignal, CmdDigAbort, CmdDigClearQueue, CmdDigExecStateQuery, CmdDigQueueQuery,
+    CHANNEL_COUNT,
+};
 use crate::{
     drivers::usb::UsbStack,
     scpi::instrument::{
@@ -45,6 +48,8 @@ static GPIO_BITMAP: AtomicU32 = AtomicU32::new(0);
 static EXECUTION_BITMAP: AtomicU32 = AtomicU32::new(0);
 
 static SIGNAL_CELL: StaticCell<[GpioState; CHANNEL_COUNT]> = StaticCell::new();
+
+static ABORT_SIGNAL_CELL: StaticCell<[AbortSignal; CHANNEL_COUNT]> = StaticCell::new();
 
 static INSTRUMENT_CELL: StaticCell<Instrument<'static>> = StaticCell::new();
 
@@ -82,19 +87,27 @@ const SCPI_THREE: &Node<Instrument> = &Node::root(&[
                 handler: &CmdDigClear,
                 default: false,
             },
+            Node::Leaf {
+                name: b"RESet",
+                handler: &CmdDigClearQueue,
+                default: false,
+            },
             Node::Branch {
                 name: b"EXECute",
                 sub: &[
-                    // DIGital:EXECute
                     Node::Leaf {
                         name: b"",
                         handler: &CmdDigExec,
                         default: true,
                     },
-                    // DIGital:EXECute:STATe?
                     Node::Leaf {
                         name: b"STATe",
                         handler: &CmdDigExecStateQuery,
+                        default: false,
+                    },
+                    Node::Leaf {
+                        name: b"ABORt",
+                        handler: &CmdDigAbort,
                         default: false,
                     },
                 ],
@@ -117,6 +130,8 @@ async fn main(spawner: Spawner) {
     let signals: &'static [GpioState; CHANNEL_COUNT] =
         SIGNAL_CELL.init([const { Signal::new() }; CHANNEL_COUNT]);
 
+    let abort_signals: &'static [AbortSignal; CHANNEL_COUNT] =
+        ABORT_SIGNAL_CELL.init([const { Signal::new() }; CHANNEL_COUNT]);
     let gpio_channels = [
         Output::new(p.PIN_2, Level::Low),
         Output::new(p.PIN_3, Level::Low),
@@ -133,6 +148,7 @@ async fn main(spawner: Spawner) {
         queues: core::array::from_fn(|_| heapless::Vec::new()),
         errors: ArrayVec::new(),
         signals,
+        abort_signal: abort_signals,
         gpio_bitmap: &GPIO_BITMAP,
         execution_bitmap: &EXECUTION_BITMAP,
     });
@@ -143,6 +159,7 @@ async fn main(spawner: Spawner) {
                 channel,
                 gpio,
                 &signals[channel],
+                &abort_signals[channel],
                 &GPIO_BITMAP,
                 &EXECUTION_BITMAP,
             )

@@ -1,20 +1,22 @@
 use core::sync::atomic::Ordering;
+use embassy_futures::select::{select, Either};
 use embassy_rp::gpio::Output;
-use embassy_time::Timer;
 use portable_atomic::AtomicU32;
 
-use crate::scpi::instrument::GpioState;
+use crate::scpi::instrument::{AbortSignal, GpioState};
 
 #[embassy_executor::task(pool_size = 9)]
 pub async fn worker_gpio(
     channel: usize,
     mut pin: Output<'static>,
     signal: &'static GpioState,
+    abort_signal: &'static AbortSignal,
     gpio_bitmap: &'static AtomicU32,
     execution_bitmap: &'static AtomicU32,
 ) {
     loop {
         let steps = signal.wait().await;
+        abort_signal.reset();
         let isolated_steps = steps.clone();
         for step in isolated_steps {
             if step.state {
@@ -28,11 +30,19 @@ pub async fn worker_gpio(
             } else {
                 gpio_bitmap.fetch_and(!(1 << channel), Ordering::Relaxed);
             }
-
-            if step.duration_ms > 0 {
-                Timer::after_millis(step.duration_ms as u64).await;
+            match select(
+                embassy_time::Timer::after_millis(step.duration_ms as u64),
+                abort_signal.wait(),
+            )
+            .await
+            {
+                Either::First(_) => {}
+                Either::Second(_) => break, // aborted
             }
         }
+        pin.set_low();
+        gpio_bitmap.fetch_and(!(1u32 << channel), Ordering::Relaxed);
+        execution_bitmap.fetch_and(!(1u32 << channel), Ordering::Relaxed);
         execution_bitmap.fetch_and(!(1 << channel), Ordering::Relaxed);
     }
 }

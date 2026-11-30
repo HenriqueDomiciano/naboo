@@ -20,7 +20,7 @@ embassy-executor = {
         "defmt",
     ]
 }
-
+embassy-futures = { git = "https://github.com/embassy-rs/embassy", branch = "main" }
 embassy-rp = {
     git = "https://github.com/embassy-rs/embassy",
     branch = "main",
