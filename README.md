@@ -119,7 +119,7 @@ try:
     while int(inst.query("DIGital:EXECute:STATe?").strip()) != 0:
         print(
             "Bitmap:", inst.query("DIGital:EXECute:STATe?").strip(),
-            "| Ch1:", inst.query("DIGital#:STATe? 1").strip(),
+            "| Ch1:", inst.query("DIGital:STATe? 1").strip(),
         )
         time.sleep(0.05)
 finally:

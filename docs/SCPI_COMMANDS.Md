@@ -17,7 +17,7 @@ Queries the instrument identification string.
 
 ---
 
-### 2. `DIGital#:ON` / `DIGital#:OFF`
+### 2. `DIGital:ON` / `DIGital#:OFF`
 
 Appends a `Step` with `state = true` (`ON`) or `state = false` (`OFF`) to the specified channel's step queue.
 
@@ -35,7 +35,7 @@ Appends a `Step` with `state = true` (`ON`) or `state = false` (`OFF`) to the sp
 
 ---
 
-### 3. `DIGital#:STATe?`
+### 3. `DIGital:STATe?`
 
 Queries the current live output state of a channel.
 
@@ -50,7 +50,7 @@ Queries the current live output state of a channel.
 
 ---
 
-### 4. `DIGital#:QUEue?`
+### 4. `DIGital:QUEue?`
 
 Queries the queued `Step` entries currently buffered for a channel.
 
