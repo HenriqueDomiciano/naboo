@@ -151,10 +151,10 @@ impl Command<Instrument<'_>> for CmdDigQueueQuery {
             return resp.data(0u8).finish();
         }
 
-        for step in queue.iter().cloned() {
-            resp.data(u8::from(step.state)).data(step.duration_ms);
-        }
-        resp.finish()
+    for step in queue.iter() {
+        resp.data(u8::from(step.state)).data(step.duration_ms);
+    }
+    resp.finish()
     }
 }
 

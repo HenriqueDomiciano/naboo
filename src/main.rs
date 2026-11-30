@@ -55,7 +55,7 @@ const SCPI_THREE: &Node<Instrument> = &Node::root(&[
         default: true,
     },
     Node::Branch {
-        name: b"DIGital#",
+        name: b"DIGital",
         sub: &[
             Node::Leaf {
                 name: b"ON",
@@ -68,27 +68,39 @@ const SCPI_THREE: &Node<Instrument> = &Node::root(&[
                 default: false,
             },
             Node::Leaf {
-                name: b"STATe?",
+                name: b"STATe",
                 handler: &CmdDigQuery,
-                default: true,
+                default: false,
             },
-            Node::Leaf { name: b"QUEue?", default: false, handler: &CmdDigQueueQuery }
+            Node::Leaf {
+                name: b"QUEue",
+                handler: &CmdDigQueueQuery,
+                default: false,
+            },
+            Node::Leaf {
+                name: b"CLEar",
+                handler: &CmdDigClear,
+                default: false,
+            },
+            Node::Branch {
+                name: b"EXECute",
+                sub: &[
+                    // DIGital:EXECute
+                    Node::Leaf {
+                        name: b"",
+                        handler: &CmdDigExec,
+                        default: true,
+                    },
+                    // DIGital:EXECute:STATe?
+                    Node::Leaf {
+                        name: b"STATe",
+                        handler: &CmdDigExecStateQuery,
+                        default: false,
+                    },
+                ],
+                default: false,
+            },
         ],
-        default: true,
-    },
-    Node::Leaf {
-        name: b"DIGital:EXECute",
-        handler: &CmdDigExec,
-        default: false,
-    },
-    Node::Leaf {
-        name: b"DIGital:CLEar",
-        handler: &CmdDigClear,
-        default: false,
-    },
-    Node::Leaf {
-        name: b"DIGital:EXECute:STATe?",
-        handler: &CmdDigExecStateQuery,
         default: false,
     },
 ]);

@@ -13,3 +13,4 @@ SECTIONS {
         KEEP(*(.boot2));
     } > BOOT2
 } INSERT BEFORE .text;
+INCLUDE defmt.x

@@ -53,16 +53,25 @@ pub async fn usb_scpi_task(
                     if command_len == 0 {
                         continue;
                     }
-
+                    let cmd_slice = &command[..command_len];
+                    defmt::info!("SCPI cmd: {:?}", cmd_slice);
                     let mut response = ArrayVec::<u8, SCPI_RESPONSE_SIZE>::new();
-
+                    defmt::info!("Received Response"); 
                     let result = SCPI_THREE.run(
                         &command[..command_len],
                         instrument,
                         &mut context,
                         &mut response,
                     );
-
+                    let response_slice = &response[..response.len()]; 
+                    match &result {
+                        Ok(()) => defmt::info!("Response {:?} | result: Ok(())", response_slice),
+                        Err(e) => defmt::error!(
+                            "Response {:?} | SCPI error: {}",
+                            response_slice,
+                            defmt::Debug2Format(e)
+                        ),
+                    }
                     if let Ok(()) = result {
                         if !response.is_empty() && write_cdc(&mut cdc, &response).await.is_err() {
                             command_len = 0;
@@ -70,7 +79,6 @@ pub async fn usb_scpi_task(
                             continue;
                         }
                     }
-
                     command_len = 0;
                 }
 
