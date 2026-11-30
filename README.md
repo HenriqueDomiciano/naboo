@@ -59,13 +59,13 @@ cargo run --release
 | Command | Short Form | Type | Parameters | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `*IDN?` | `*IDN?` | Query | None | Returns `"HenriqueDomiciano,Naboo,0001,1.0.0"`. |
-| `DIGital#:ON` | `DIG#:ON` | Event | `<ch>[,<duration_ms>]` | Queues a HIGH (`1`) step on channel `1..=9` (`duration_ms` defaults to `0`). |
-| `DIGital#:OFF` | `DIG#:OFF` | Event | `<ch>[,<duration_ms>]` | Queues a LOW (`0`) step on channel `1..=9` (`duration_ms` defaults to `0`). |
-| `DIGital#:QUEue?` | `DIG#:QUE?` | Query | `<ch>` | Returns `0` if empty, or `<state>,<duration_ms>,...` for queued steps on channel `1..=9`. |
-| `DIGital#:STATe?` | `DIG#:STAT?` | Query | `<ch>` | Queries the live output state (`1` or `0`) of channel `1..=9` from `gpio_bitmap`. |
+| `DIGital#:ON` | `DIG:ON` | Event | `<ch>[,<duration_ms>]` | Queues a HIGH (`1`) step on channel `1..=9` (`duration_ms` defaults to `0`). |
+| `DIGital#:OFF` | `DIG:OFF` | Event | `<ch>[,<duration_ms>]` | Queues a LOW (`0`) step on channel `1..=9` (`duration_ms` defaults to `0`). |
+| `DIGital#:QUEue?` | `DIG:QUE?` | Query | `<ch>` | Returns `0` if empty, or `<state>,<duration_ms>,...` for queued steps on channel `1..=9`. |
+| `DIGital#:STATe?` | `DIG:STAT?` | Query | `<ch>` | Queries the live output state (`1` or `0`) of channel `1..=9` from `gpio_bitmap`. |
 | `DIGital:EXECute` | `DIG:EXEC` | Event | None | Latches active channel mask into `execution_bitmap` and signals non-empty channel workers. |
 | `DIGital:EXECute:STATe?` | `DIG:EXEC:STAT?` | Query | None | Returns the `u32` `execution_bitmap` (`0` when idle). |
-| `DIGital:CLEar` | `DIG:CLE` | Event | None | Clears all queued steps across all 9 channels. |
+| `DIGital:CLEar` | `DIG:CLE333333` | Event | None | Clears all queued steps across all 9 channels. |
 
 ### Error Codes
 
@@ -73,6 +73,7 @@ cargo run --release
 * **`MissingParameter`:** Required channel parameter omitted on `DIGital#:QUEue?`.
 * **`OutOfMemory`:** Channel queue already contains `256` steps.
 * **`TriggerError`:** `DIGital:EXECute` called while `execution_bitmap` is non-zero.
+
 
 ---
 
@@ -83,13 +84,13 @@ cargo run --release
 ```text
 *IDN?
 DIGital:CLEar
-DIGital#:ON 1,250
-DIGital#:OFF 1,250
-DIGital#:ON 3,500
-DIGital#:QUEue? 1
+DIGital:ON 1,250
+DIGital:OFF 1,250
+DIGital:ON 3,500
+DIGital:QUEue? 1
 DIGital:EXECute
 DIGital:EXECute:STATe?
-DIGital#:STATe? 1
+DIGital:STATe? 1
 ```
 
 ### Python (`pyvisa`) Example
@@ -126,6 +127,11 @@ finally:
     inst.close()
     rm.close()
 ```
+---
+### Additional Docs
+
+[SCPI command sheet](docs/SCPI_COMMANDS.Md)
+[User Guide](docs/USER_GUIDE.md)
 
 ---
 

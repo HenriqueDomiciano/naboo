@@ -11,11 +11,11 @@ pub async fn worker_gpio(
     mut pin: Output<'static>,
     signal: &'static GpioState,
     gpio_bitmap: &'static AtomicU32,
-    execution_bitmap: &'static AtomicU32
+    execution_bitmap: &'static AtomicU32,
 ) {
     loop {
         let steps = signal.wait().await;
-        let isolated_steps = steps.clone(); 
+        let isolated_steps = steps.clone();
         for step in isolated_steps {
             if step.state {
                 pin.set_high();
@@ -33,6 +33,6 @@ pub async fn worker_gpio(
                 Timer::after_millis(step.duration_ms as u64).await;
             }
         }
-        execution_bitmap.fetch_and(!(1<<channel), Ordering::Relaxed); 
+        execution_bitmap.fetch_and(!(1 << channel), Ordering::Relaxed);
     }
 }

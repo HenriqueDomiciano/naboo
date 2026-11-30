@@ -56,14 +56,14 @@ pub async fn usb_scpi_task(
                     let cmd_slice = &command[..command_len];
                     defmt::info!("SCPI cmd: {:?}", cmd_slice);
                     let mut response = ArrayVec::<u8, SCPI_RESPONSE_SIZE>::new();
-                    defmt::info!("Received Response"); 
+                    defmt::info!("Received Response");
                     let result = SCPI_THREE.run(
                         &command[..command_len],
                         instrument,
                         &mut context,
                         &mut response,
                     );
-                    let response_slice = &response[..response.len()]; 
+                    let response_slice = &response[..response.len()];
                     match &result {
                         Ok(()) => defmt::info!("Response {:?} | result: Ok(())", response_slice),
                         Err(e) => defmt::error!(

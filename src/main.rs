@@ -19,7 +19,7 @@ mod drivers;
 mod scpi;
 mod tasks;
 
-use crate::scpi::instrument::{CHANNEL_COUNT, CmdDigExecStateQuery, CmdDigQueueQuery};
+use crate::scpi::instrument::{CmdDigExecStateQuery, CmdDigQueueQuery, CHANNEL_COUNT};
 use crate::{
     drivers::usb::UsbStack,
     scpi::instrument::{
@@ -134,12 +134,19 @@ async fn main(spawner: Spawner) {
         errors: ArrayVec::new(),
         signals,
         gpio_bitmap: &GPIO_BITMAP,
-        execution_bitmap: &EXECUTION_BITMAP
+        execution_bitmap: &EXECUTION_BITMAP,
     });
 
     for (channel, gpio) in gpio_channels.into_iter().enumerate() {
         spawner.spawn(
-            worker_gpio(channel, gpio, &signals[channel], &GPIO_BITMAP, &EXECUTION_BITMAP).expect("Error spawning"),
+            worker_gpio(
+                channel,
+                gpio,
+                &signals[channel],
+                &GPIO_BITMAP,
+                &EXECUTION_BITMAP,
+            )
+            .expect("Error spawning"),
         )
     }
 

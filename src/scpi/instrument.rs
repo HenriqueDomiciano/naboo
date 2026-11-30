@@ -6,7 +6,10 @@ use embassy_sync::signal::Signal;
 use heapless::Vec;
 use portable_atomic::AtomicU32;
 use scpi::{
-    Context, Device, error::{Error, ErrorCode}, parser::{parameters::Parameters, response::ResponseUnit}, tree::command::Command,
+    error::{Error, ErrorCode},
+    parser::{parameters::Parameters, response::ResponseUnit},
+    tree::command::Command,
+    Context, Device,
 };
 pub const CHANNEL_COUNT: usize = 9;
 pub type GpioState = Signal<CriticalSectionRawMutex, Vec<Step, 256>>;
@@ -22,7 +25,7 @@ pub struct Instrument<'a> {
     pub errors: ArrayVec<Error, 8>,
     pub signals: &'a [GpioState; CHANNEL_COUNT],
     pub gpio_bitmap: &'a AtomicU32,
-    pub execution_bitmap: &'a AtomicU32
+    pub execution_bitmap: &'a AtomicU32,
 }
 
 impl Device for Instrument<'_> {
@@ -89,8 +92,8 @@ impl Command<Instrument<'_>> for CmdDigExec {
         _p: Parameters,
     ) -> scpi::error::Result<()> {
         let mut mask: u32 = 0;
-        for i in 0..CHANNEL_COUNT {
-            if !_device.queues[i].is_empty() {
+        for (i, queue) in _device.queues.iter().enumerate().take(CHANNEL_COUNT) {
+            if !queue.is_empty() {
                 mask |= 1 << i;
             }
         }
@@ -101,7 +104,7 @@ impl Command<Instrument<'_>> for CmdDigExec {
 
         for i in 0..CHANNEL_COUNT {
             if !_device.queues[i].is_empty() {
-                let queue =  _device.queues[i].clone();
+                let queue = _device.queues[i].clone();
                 _device.signals[i].signal(queue);
             }
         }
@@ -109,9 +112,6 @@ impl Command<Instrument<'_>> for CmdDigExec {
         Ok(())
     }
 }
-
-
-
 
 pub struct CmdDigQuery;
 impl Command<Instrument<'_>> for CmdDigQuery {
@@ -151,13 +151,12 @@ impl Command<Instrument<'_>> for CmdDigQueueQuery {
             return resp.data(0u8).finish();
         }
 
-    for step in queue.iter() {
-        resp.data(u8::from(step.state)).data(step.duration_ms);
-    }
-    resp.finish()
+        for step in queue.iter() {
+            resp.data(u8::from(step.state)).data(step.duration_ms);
+        }
+        resp.finish()
     }
 }
-
 
 pub struct CmdDigExecStateQuery;
 impl Command<Instrument<'_>> for CmdDigExecStateQuery {
