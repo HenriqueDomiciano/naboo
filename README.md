@@ -108,11 +108,11 @@ try:
 
     # Clear existing queues and stage pulses
     inst.write("DIGital:CLEar")
-    inst.write("DIGital#:ON 1,300")
-    inst.write("DIGital#:OFF 1,300")
-    inst.write("DIGital#:ON 3,600")
+    inst.write("DIGital:ON 1,300")
+    inst.write("DIGital:OFF 1,300")
+    inst.write("DIGital:ON 3,600")
 
-    print("Ch 1 queue:", inst.query("DIGital#:QUEue? 1").strip())
+    print("Ch 1 queue:", inst.query("DIGital:QUEue? 1").strip())
 
     # Execute and poll until all channels finish
     inst.write("DIGital:EXECute")
