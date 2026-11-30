@@ -10,7 +10,7 @@ use crate::{scpi::instrument::Instrument, SCPI_THREE};
 
 const USB_PACKET_SIZE: usize = 64;
 const SCPI_BUFFER_SIZE: usize = 256;
-const SCPI_RESPONSE_SIZE: usize = 256;
+const SCPI_RESPONSE_SIZE: usize = 4096;
 
 #[embassy_executor::task]
 pub async fn usb_scpi_task(

@@ -19,7 +19,7 @@ mod drivers;
 mod scpi;
 mod tasks;
 
-use crate::scpi::instrument::CHANNEL_COUNT;
+use crate::scpi::instrument::{CHANNEL_COUNT, CmdDigExecStateQuery, CmdDigQueueQuery};
 use crate::{
     drivers::usb::UsbStack,
     scpi::instrument::{
@@ -41,6 +41,8 @@ bind_interrupts!(struct Irqs {
 });
 
 static GPIO_BITMAP: AtomicU32 = AtomicU32::new(0);
+
+static EXECUTION_BITMAP: AtomicU32 = AtomicU32::new(0);
 
 static SIGNAL_CELL: StaticCell<[GpioState; CHANNEL_COUNT]> = StaticCell::new();
 
@@ -70,6 +72,7 @@ const SCPI_THREE: &Node<Instrument> = &Node::root(&[
                 handler: &CmdDigQuery,
                 default: true,
             },
+            Node::Leaf { name: b"QUEue?", default: false, handler: &CmdDigQueueQuery }
         ],
         default: true,
     },
@@ -81,6 +84,11 @@ const SCPI_THREE: &Node<Instrument> = &Node::root(&[
     Node::Leaf {
         name: b"DIGital:CLEar",
         handler: &CmdDigClear,
+        default: false,
+    },
+    Node::Leaf {
+        name: b"DIGital:EXECute:STATe?",
+        handler: &CmdDigExecStateQuery,
         default: false,
     },
 ]);
@@ -114,11 +122,12 @@ async fn main(spawner: Spawner) {
         errors: ArrayVec::new(),
         signals,
         gpio_bitmap: &GPIO_BITMAP,
+        execution_bitmap: &EXECUTION_BITMAP
     });
 
     for (channel, gpio) in gpio_channels.into_iter().enumerate() {
         spawner.spawn(
-            worker_gpio(channel, gpio, &signals[channel], &GPIO_BITMAP).expect("Error spawning"),
+            worker_gpio(channel, gpio, &signals[channel], &GPIO_BITMAP, &EXECUTION_BITMAP).expect("Error spawning"),
         )
     }
 

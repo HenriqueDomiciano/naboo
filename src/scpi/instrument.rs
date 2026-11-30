@@ -6,14 +6,12 @@ use embassy_sync::signal::Signal;
 use heapless::Vec;
 use portable_atomic::AtomicU32;
 use scpi::{
-    error::{Error, ErrorCode},
-    parser::parameters::Parameters,
-    tree::command::Command,
-    Context, Device,
+    Context, Device, error::{Error, ErrorCode}, parser::{parameters::Parameters, response::ResponseUnit}, tree::command::Command,
 };
 pub const CHANNEL_COUNT: usize = 9;
 pub type GpioState = Signal<CriticalSectionRawMutex, Vec<Step, 256>>;
 
+#[derive(Clone, Debug)]
 pub struct Step {
     pub state: bool,
     pub duration_ms: u32,
@@ -24,6 +22,7 @@ pub struct Instrument<'a> {
     pub errors: ArrayVec<Error, 8>,
     pub signals: &'a [GpioState; CHANNEL_COUNT],
     pub gpio_bitmap: &'a AtomicU32,
+    pub execution_bitmap: &'a AtomicU32
 }
 
 impl Device for Instrument<'_> {
@@ -89,15 +88,30 @@ impl Command<Instrument<'_>> for CmdDigExec {
         _ctx: &mut Context,
         _p: Parameters,
     ) -> scpi::error::Result<()> {
+        let mut mask: u32 = 0;
         for i in 0..CHANNEL_COUNT {
             if !_device.queues[i].is_empty() {
-                let queue = core::mem::take(&mut _device.queues[i]);
+                mask |= 1 << i;
+            }
+        }
+        if _device.execution_bitmap.load(Ordering::Relaxed) != 0 {
+            return Err(Error::new(ErrorCode::TriggerError));
+        }
+        _device.execution_bitmap.store(mask, Ordering::Relaxed);
+
+        for i in 0..CHANNEL_COUNT {
+            if !_device.queues[i].is_empty() {
+                let queue =  _device.queues[i].clone();
                 _device.signals[i].signal(queue);
             }
         }
+
         Ok(())
     }
 }
+
+
+
 
 pub struct CmdDigQuery;
 impl Command<Instrument<'_>> for CmdDigQuery {
@@ -114,5 +128,47 @@ impl Command<Instrument<'_>> for CmdDigQuery {
         }
         let high = (_device.gpio_bitmap.load(Ordering::Relaxed) & (1 << (channel - 1))) != 0;
         _resp.data(if high { 1 } else { 0 }).finish()
+    }
+}
+pub struct CmdDigQueueQuery;
+impl Command<Instrument<'_>> for CmdDigQueueQuery {
+    fn query(
+        &self,
+        device: &mut Instrument,
+        _ctx: &mut Context,
+        mut params: Parameters,
+        mut resp: ResponseUnit,
+    ) -> scpi::error::Result<()> {
+        let channel: usize = params
+            .next_data()
+            .map_err(|_| Error::new(ErrorCode::MissingParameter))?;
+        if channel == 0 || channel > CHANNEL_COUNT {
+            return Err(Error::new(ErrorCode::IllegalParameterValue));
+        }
+
+        let queue = &device.queues[channel - 1];
+        if queue.is_empty() {
+            return resp.data(0u8).finish();
+        }
+
+        for step in queue.iter().cloned() {
+            resp.data(u8::from(step.state)).data(step.duration_ms);
+        }
+        resp.finish()
+    }
+}
+
+
+pub struct CmdDigExecStateQuery;
+impl Command<Instrument<'_>> for CmdDigExecStateQuery {
+    fn query(
+        &self,
+        device: &mut Instrument,
+        _ctx: &mut Context,
+        _params: Parameters,
+        mut resp: ResponseUnit,
+    ) -> scpi::error::Result<()> {
+        let mask = device.execution_bitmap.load(Ordering::Relaxed);
+        resp.data(mask).finish()
     }
 }
