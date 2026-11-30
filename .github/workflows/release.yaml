@@ -60,6 +60,9 @@ jobs:
       - name: Build
         run: cargo build --release --target ${{ matrix.target }} --bin ${{ matrix.bin }}
 
+      - name: Install elf2uf2
+        run: cargo install elf2uf2-rs --locked
+
       - name: Package images
         run: |
           mkdir -p out
