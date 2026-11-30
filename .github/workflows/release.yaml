@@ -68,6 +68,7 @@ jobs:
           cp "$ELF" "out/$NAME.elf"
           cargo objcopy --release --target ${{ matrix.target }} --bin ${{ matrix.bin }} -- -O binary "out/$NAME.bin"
           cargo objcopy --release --target ${{ matrix.target }} --bin ${{ matrix.bin }} -- -O ihex   "out/$NAME.hex"
+          elf2uf2-rs "$ELF" "out/$OUT.uf2"
 
       - uses: actions/upload-artifact@v4
         with:
