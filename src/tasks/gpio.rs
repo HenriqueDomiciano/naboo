@@ -16,7 +16,6 @@ pub async fn worker_gpio(
 ) {
     loop {
         let steps = signal.wait().await;
-        abort_signal.reset();
         let isolated_steps = steps.clone();
         for step in isolated_steps {
             if step.state {
@@ -37,12 +36,15 @@ pub async fn worker_gpio(
             .await
             {
                 Either::First(_) => {}
-                Either::Second(_) => break, // aborted
+                Either::Second(_) => {
+                    pin.set_low();
+                    gpio_bitmap.fetch_and(!(1u32 << channel), Ordering::Relaxed);
+                    execution_bitmap.fetch_and(!(1u32 << channel), Ordering::Relaxed);
+                    execution_bitmap.fetch_and(!(1 << channel), Ordering::Relaxed);
+                    break;
+                } // aborted
             }
+            abort_signal.reset();
         }
-        pin.set_low();
-        gpio_bitmap.fetch_and(!(1u32 << channel), Ordering::Relaxed);
-        execution_bitmap.fetch_and(!(1u32 << channel), Ordering::Relaxed);
-        execution_bitmap.fetch_and(!(1 << channel), Ordering::Relaxed);
     }
 }

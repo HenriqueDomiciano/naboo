@@ -9,4 +9,4 @@ rustflags = [
 ]
 
 [env]
-DEFMT_LOG = "naboo=debug,embassy_usb=warn"
+DEFMT_LOG = "trace,naboo=debug,embassy_usb=warn"
