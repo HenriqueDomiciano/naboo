@@ -52,7 +52,7 @@ pub async fn worker_gpio(
 
             done = done.saturating_add(1);
             if seq.repeat != 0 && done >= seq.repeat {
-                break 'run; 
+                break 'run;
             }
             yield_now().await;
         }

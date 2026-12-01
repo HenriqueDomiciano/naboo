@@ -795,7 +795,7 @@ checksum = "3929f2b5633d29cf7b6624992e5f3c1e9334f1193423e12d17be4faf678cde3f"
 
 [[package]]
 name = "naboo"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "arrayvec",
  "cortex-m",

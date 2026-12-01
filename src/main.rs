@@ -20,7 +20,8 @@ mod scpi;
 mod tasks;
 
 use crate::scpi::instrument::{
-    AbortSignal, CHANNEL_COUNT, CmdDigAbort, CmdDigClearQueue, CmdDigExecStateQuery, CmdDigQueueQuery, CmdDigRepeat,
+    AbortSignal, CmdDigAbort, CmdDigClearQueue, CmdDigExecStateQuery, CmdDigQueueQuery,
+    CmdDigRepeat, CHANNEL_COUNT,
 };
 use crate::{
     drivers::usb::UsbStack,

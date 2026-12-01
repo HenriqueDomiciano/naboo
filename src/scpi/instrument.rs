@@ -86,7 +86,7 @@ impl Command<Instrument<'_>> for CmdDigClear {
         _ctx: &mut Context,
         _p: Parameters,
     ) -> scpi::error::Result<()> {
-        _device.repeats = [1;CHANNEL_COUNT]; 
+        _device.repeats = [1; CHANNEL_COUNT];
         for queue in &mut _device.queues {
             queue.clear();
         }
@@ -118,12 +118,14 @@ impl Command<Instrument<'_>> for CmdDigExec {
             }
         }
         if mask == 0 {
-            return Ok(()); 
+            return Ok(());
         }
 
         let running = device.execution_bitmap.fetch_or(mask, Ordering::AcqRel);
         if running & mask != 0 {
-            device.execution_bitmap.fetch_and(!(mask & !running), Ordering::AcqRel);
+            device
+                .execution_bitmap
+                .fetch_and(!(mask & !running), Ordering::AcqRel);
             return Err(Error::new(ErrorCode::TriggerError));
         }
 
@@ -211,7 +213,7 @@ impl Command<Instrument<'_>> for CmdDigClearQueue {
             return Err(Error::new(ErrorCode::IllegalParameterValue));
         }
         _device.queues[channel - 1].clear();
-        _device.repeats[channel -1] = 1; 
+        _device.repeats[channel - 1] = 1;
         Ok(())
     }
 }
