@@ -20,8 +20,7 @@ mod scpi;
 mod tasks;
 
 use crate::scpi::instrument::{
-    AbortSignal, CmdDigAbort, CmdDigClearQueue, CmdDigExecStateQuery, CmdDigQueueQuery,
-    CHANNEL_COUNT,
+    AbortSignal, CHANNEL_COUNT, CmdDigAbort, CmdDigClearQueue, CmdDigExecStateQuery, CmdDigQueueQuery, CmdDigRepeat,
 };
 use crate::{
     drivers::usb::UsbStack,
@@ -92,6 +91,11 @@ const SCPI_THREE: &Node<Instrument> = &Node::root(&[
                 handler: &CmdDigClearQueue,
                 default: false,
             },
+            Node::Leaf {
+                name: b"REPeat",
+                handler: &CmdDigRepeat,
+                default: false,
+            },
             Node::Branch {
                 name: b"EXECute",
                 sub: &[
@@ -148,6 +152,7 @@ async fn main(spawner: Spawner) {
         queues: core::array::from_fn(|_| heapless::Vec::new()),
         errors: ArrayVec::new(),
         signals,
+        repeats: [1; CHANNEL_COUNT],
         abort_signal: abort_signals,
         gpio_bitmap: &GPIO_BITMAP,
         execution_bitmap: &EXECUTION_BITMAP,
