@@ -5,7 +5,7 @@ use crate::{drivers::ScpiTransport, scpi::instrument::Instrument, SCPI_THREE};
 
 const RX_CHUNK_SIZE: usize = 64;
 const SCPI_BUFFER_SIZE: usize = 256;
-const SCPI_RESPONSE_SIZE: usize = 2049;
+const SCPI_RESPONSE_SIZE: usize = 3096;
 
 pub async fn run_scpi<T: ScpiTransport>(
     mut transport: T,

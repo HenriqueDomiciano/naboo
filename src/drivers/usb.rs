@@ -22,13 +22,11 @@ impl<D: Driver<'static> + 'static> ScpiTransport for UsbCdcTransport<D> {
         self.cdc.read_packet(buf)
     }
 
-    fn write_all_bytes(&mut self, data: &[u8]) -> impl Future<Output = Result<(), Self::Error>> {
-        async move {
-            for chunk in data.chunks(USB_CHUNK_SIZE) {
-                self.cdc.write_packet(chunk).await?;
-            }
-            Ok(())
+    async fn write_all_bytes(&mut self, data: &[u8]) -> Result<(), Self::Error> {
+        for chunk in data.chunks(USB_CHUNK_SIZE) {
+            self.cdc.write_packet(chunk).await?;
         }
+        Ok(())
     }
 
     fn on_transport_error(&mut self) -> impl Future<Output = ()> {

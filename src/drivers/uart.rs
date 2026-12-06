@@ -48,7 +48,7 @@ mod stm32_impl {
             let mut rx = rx.into_ring_buffered(dma_buf, slot);
             // Start background DMA reception immediately so bytes arriving before
             // the first read_bytes call are still captured in dma_buf.
-            let _ = rx.start();
+            rx.start();
             Self { tx, rx }
         }
     }

@@ -17,7 +17,7 @@ use embassy_stm32::{
 
 use static_cell::StaticCell;
 
-static UART_RX_BUF: StaticCell<[u8; 2048]> = StaticCell::new();
+static UART_RX_BUF: StaticCell<[u8; 4096]> = StaticCell::new();
 static UART_RX_SLOT: StaticCell<RingBufferTableSlot> = StaticCell::new();
 
 bind_interrupts!(struct Irqs {
@@ -46,7 +46,7 @@ impl BoardSupport for Board {
         )
         .unwrap();
 
-        let dma_buf = UART_RX_BUF.init([0u8; 2048]);
+        let dma_buf = UART_RX_BUF.init([0u8; 4096]);
         let slot = UART_RX_SLOT.init(RingBufferTableSlot::new());
 
         let serial = Stm32Uart::new(uart, dma_buf, slot);

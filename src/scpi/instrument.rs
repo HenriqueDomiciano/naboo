@@ -99,9 +99,6 @@ impl Command<Instrument<'_>> for CmdDigState {
         if ms > Step::MAX_MS {
             return Err(Error::new(ErrorCode::IllegalParameterValue));
         }
-        if _device.is_running(i) {
-            return Err(Error::new(ErrorCode::ExecutionError));
-        }
         _device.queues[i]
             .lock(|q| q.borrow_mut().push(Step::new(self.0, ms)))
             .map_err(|_| Error::new(ErrorCode::OutOfMemory))
