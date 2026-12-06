@@ -19,7 +19,7 @@ use crate::drivers::gpio::DigitalOutput;
 use crate::scpi::instrument::{
     AbortSignal, CmdCls, CmdDigAbort, CmdDigClear, CmdDigClearQueue, CmdDigExec,
     CmdDigExecStateQuery, CmdDigQuery, CmdDigQueueQuery, CmdDigRepeat, CmdDigState, CmdIdn,
-    CmdOpcQuery, CmdRst, CmdSystErrQuery, GpioState, Instrument, CHANNEL_COUNT,QUEUES
+    CmdOpcQuery, CmdRst, CmdSystErrQuery, GpioState, Instrument, CHANNEL_COUNT, QUEUES,
 };
 
 type DynPin = &'static mut (dyn DigitalOutput + Send + 'static);

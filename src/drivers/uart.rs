@@ -29,7 +29,9 @@ impl<S: AsyncByteSerial> ScpiTransport for UartTransport<S> {
 mod stm32_impl {
     use super::AsyncByteSerial;
     use embassy_stm32::{
-        dma::RingBufferTableSlot, mode::Async, usart::{self, RingBufferedUartRx, UartTx},
+        dma::RingBufferTableSlot,
+        mode::Async,
+        usart::{self, RingBufferedUartRx, UartTx},
     };
     pub struct Stm32Uart {
         tx: UartTx<'static, Async>,
@@ -37,7 +39,11 @@ mod stm32_impl {
     }
 
     impl Stm32Uart {
-        pub fn new(uart: usart::Uart<'static, Async>, dma_buf: &'static mut [u8], slot: &'static mut RingBufferTableSlot) -> Self {
+        pub fn new(
+            uart: usart::Uart<'static, Async>,
+            dma_buf: &'static mut [u8],
+            slot: &'static mut RingBufferTableSlot,
+        ) -> Self {
             let (tx, rx) = uart.split();
             let mut rx = rx.into_ring_buffered(dma_buf, slot);
             // Start background DMA reception immediately so bytes arriving before

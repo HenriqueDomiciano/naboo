@@ -9,14 +9,16 @@ use crate::{
 };
 use embassy_executor::Spawner;
 use embassy_stm32::{
-    Config, bind_interrupts, dma::{self, RingBufferTableSlot}, gpio::{Level, Output, Speed}, peripherals, usart,
+    bind_interrupts,
+    dma::{self, RingBufferTableSlot},
+    gpio::{Level, Output, Speed},
+    peripherals, usart, Config,
 };
 
 use static_cell::StaticCell;
 
 static UART_RX_BUF: StaticCell<[u8; 2048]> = StaticCell::new();
 static UART_RX_SLOT: StaticCell<RingBufferTableSlot> = StaticCell::new();
-
 
 bind_interrupts!(struct Irqs {
     USART2 => usart::InterruptHandler<peripherals::USART2>;
@@ -45,8 +47,8 @@ impl BoardSupport for Board {
         .unwrap();
 
         let dma_buf = UART_RX_BUF.init([0u8; 2048]);
-        let slot = UART_RX_SLOT.init(RingBufferTableSlot::new()); 
-        
+        let slot = UART_RX_SLOT.init(RingBufferTableSlot::new());
+
         let serial = Stm32Uart::new(uart, dma_buf, slot);
 
         let gpios = [

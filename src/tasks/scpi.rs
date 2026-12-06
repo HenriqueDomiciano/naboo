@@ -54,7 +54,11 @@ pub async fn run_scpi<T: ScpiTransport>(
                     let result = SCPI_THREE.run(cmd_slice, instrument, &mut context, &mut response);
 
                     match &result {
-                        Ok(()) => defmt::info!("Response {:?} | result: Ok(()) | len {:?}", &response[..], &response.len()),
+                        Ok(()) => defmt::info!(
+                            "Response {:?} | result: Ok(()) | len {:?}",
+                            &response[..],
+                            &response.len()
+                        ),
                         Err(e) => defmt::error!(
                             "Response {:?} | SCPI error: {}",
                             &response[..],
