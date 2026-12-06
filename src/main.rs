@@ -158,7 +158,6 @@ async fn main(spawner: Spawner) {
         execution_bitmap: &EXECUTION_BITMAP,
     });
     let board = Board::init_default();
-    // Board spawns USB/UART transport tasks and hands back generic GPIOs
     let (gpios, led_input) = board.spawn_transport_tasks(spawner, instrument);
 
     let led_gpio_ref: &'static mut PinStorage = LED_CELL.init(led_input);

@@ -28,21 +28,34 @@ impl<S: AsyncByteSerial> ScpiTransport for UartTransport<S> {
 #[cfg(feature = "board-stm32")]
 mod stm32_impl {
     use super::AsyncByteSerial;
-    use embassy_stm32::{mode::Async, usart};
+    use embassy_stm32::{
+        dma::RingBufferTableSlot, mode::Async, usart::{self, RingBufferedUartRx, UartTx},
+    };
+    pub struct Stm32Uart {
+        tx: UartTx<'static, Async>,
+        rx: RingBufferedUartRx<'static>,
+    }
 
-    pub struct Stm32Uart(pub usart::Uart<'static, Async>);
+    impl Stm32Uart {
+        pub fn new(uart: usart::Uart<'static, Async>, dma_buf: &'static mut [u8], slot: &'static mut RingBufferTableSlot) -> Self {
+            let (tx, rx) = uart.split();
+            let mut rx = rx.into_ring_buffered(dma_buf, slot);
+            // Start background DMA reception immediately so bytes arriving before
+            // the first read_bytes call are still captured in dma_buf.
+            let _ = rx.start();
+            Self { tx, rx }
+        }
+    }
 
     impl AsyncByteSerial for Stm32Uart {
         type Error = usart::Error;
 
         async fn read_bytes(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error> {
-            // Returns as soon as data arrives and the line goes idle,
-            // instead of waiting for the whole buffer to fill.
-            self.0.read_until_idle(buf).await
+            self.rx.read(buf).await
         }
 
         async fn write_bytes(&mut self, data: &[u8]) -> Result<(), Self::Error> {
-            self.0.write(data).await
+            self.tx.write(data).await
         }
     }
 }

@@ -8,7 +8,7 @@ rustflags = [
 
 [target.thumbv7m-none-eabi]
 # Cortex-M3 (STM32L152RE)
-runner = "probe-rs run --chip STM32L152RE"
+runner = "probe-rs run --chip STM32L152RE --connect-under-reset"
 rustflags = [
   "-C", "link-arg=-Tlink.x",
   "-C", "link-arg=-Tdefmt.x",

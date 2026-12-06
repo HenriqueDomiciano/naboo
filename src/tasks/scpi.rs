@@ -5,7 +5,7 @@ use crate::{drivers::ScpiTransport, scpi::instrument::Instrument, SCPI_THREE};
 
 const RX_CHUNK_SIZE: usize = 64;
 const SCPI_BUFFER_SIZE: usize = 256;
-const SCPI_RESPONSE_SIZE: usize = 4096;
+const SCPI_RESPONSE_SIZE: usize = 2049;
 
 pub async fn run_scpi<T: ScpiTransport>(
     mut transport: T,
@@ -54,7 +54,7 @@ pub async fn run_scpi<T: ScpiTransport>(
                     let result = SCPI_THREE.run(cmd_slice, instrument, &mut context, &mut response);
 
                     match &result {
-                        Ok(()) => defmt::info!("Response {:?} | result: Ok(())", &response[..]),
+                        Ok(()) => defmt::info!("Response {:?} | result: Ok(()) | len {:?}", &response[..], &response.len()),
                         Err(e) => defmt::error!(
                             "Response {:?} | SCPI error: {}",
                             &response[..],

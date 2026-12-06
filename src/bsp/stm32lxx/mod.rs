@@ -9,10 +9,14 @@ use crate::{
 };
 use embassy_executor::Spawner;
 use embassy_stm32::{
-    bind_interrupts, dma,
-    gpio::{Level, Output, Speed},
-    peripherals, usart, Config,
+    Config, bind_interrupts, dma::{self, RingBufferTableSlot}, gpio::{Level, Output, Speed}, peripherals, usart,
 };
+
+use static_cell::StaticCell;
+
+static UART_RX_BUF: StaticCell<[u8; 2048]> = StaticCell::new();
+static UART_RX_SLOT: StaticCell<RingBufferTableSlot> = StaticCell::new();
+
 
 bind_interrupts!(struct Irqs {
     USART2 => usart::InterruptHandler<peripherals::USART2>;
@@ -40,22 +44,27 @@ impl BoardSupport for Board {
         )
         .unwrap();
 
+        let dma_buf = UART_RX_BUF.init([0u8; 2048]);
+        let slot = UART_RX_SLOT.init(RingBufferTableSlot::new()); 
+        
+        let serial = Stm32Uart::new(uart, dma_buf, slot);
+
         let gpios = [
-            Stm32Output(Output::new(p.PB0, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB1, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PB11, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PB12, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PA11, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PA12, Level::Low, Speed::Low)),
             Stm32Output(Output::new(p.PB2, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB3, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB4, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB5, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB6, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB7, Level::Low, Speed::Low)),
-            Stm32Output(Output::new(p.PB8, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PB1, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PB15, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PB14, Level::Low, Speed::Low)),
+            Stm32Output(Output::new(p.PB13, Level::Low, Speed::Low)),
         ];
 
         let led_input = Stm32Output(Output::new(p.PA5, Level::Low, Speed::Low));
 
         Self {
-            transport: UartTransport::new(Stm32Uart(uart)),
+            transport: UartTransport::new(serial),
             gpios,
             led_input,
         }

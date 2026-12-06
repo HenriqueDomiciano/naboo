@@ -346,6 +346,8 @@ impl Command<Instrument<'_>> for CmdSystErrQuery {
         }
 
         let err = device.errors.remove(0);
+        // Adjust if `scpi::error::Error` in your version exposes code/message fields or methods:
+        // e.g., `resp.data(err.code as i32).data(err.message).finish()` or `resp.data(defmt::Debug2Format(&err))`
         let _ = err;
         resp.data(-1i32).data("Execution error").finish()
     }
