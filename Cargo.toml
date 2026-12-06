@@ -1,63 +1,67 @@
-
 [package]
 name = "naboo"
 version = "0.2.2"
 edition = "2021"
 build = "build.rs"
 
+[features]
+default = ["board-stm32"]
+board-rp = ["dep:cortex-m", "dep:embassy-rp", "dep:embassy-usb"]
+board-stm32 = ["dep:cortex-m", "cortex-m?/critical-section-single-core", "dep:embassy-stm32"]
+
 [dependencies]
-# Cortex-M
-cortex-m = "0.7"
+cortex-m = { version = "0.7", optional = true }
 cortex-m-rt = "0.7"
 
-# Embassy - all from the same Git revision
+# Embassy - keep all crates on the same revision
 embassy-executor = {
     git = "https://github.com/embassy-rs/embassy",
     branch = "main",
-    features = [
-        "platform-cortex-m",
-        "executor-thread",
-        "defmt",
-    ]
+    features = ["platform-cortex-m", "executor-thread", "defmt"],
 }
-embassy-futures = { git = "https://github.com/embassy-rs/embassy", branch = "main" }
 embassy-rp = {
     git = "https://github.com/embassy-rs/embassy",
     branch = "main",
-    features = [
-        "rp2040",
-        "time-driver",
-        "critical-section-impl",
-        "defmt",
-    ]
+    optional = true,
+    features = ["rp2040", "time-driver", "critical-section-impl", "defmt"],
 }
-
+embassy-stm32 = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
+    optional = true,
+    features = [
+        "defmt",
+        "stm32l152re",
+        "time-driver-any",
+        "memory-x",
+    ],
+}
 embassy-time = {
     git = "https://github.com/embassy-rs/embassy",
     branch = "main",
-    features = ["defmt","defmt-timestamp-uptime"],
+    features = ["defmt", "defmt-timestamp-uptime"],
 }
-
 embassy-sync = {
     git = "https://github.com/embassy-rs/embassy",
     branch = "main",
     features = ["defmt"],
 }
-
 embassy-usb = {
     git = "https://github.com/embassy-rs/embassy",
     branch = "main",
-    features = [
-        "max-interface-count-4",
-        "defmt",
-    ]
+    features = ["max-interface-count-4", "defmt"],
+    optional = true
+}
+embassy-futures = {
+    git = "https://github.com/embassy-rs/embassy",
+    branch = "main",
 }
 
 # SCPI
 scpi = {
     version = "1.0",
     default-features = false,
-    features = ["arrayvec"]
+    features = ["arrayvec"],
 }
 arrayvec = { version = "0.7", default-features = false }
 
@@ -70,8 +74,6 @@ portable-atomic = { version = "1.15", features = ["critical-section"] }
 defmt = "1"
 defmt-rtt = "1"
 panic-probe = { version = "1", features = ["print-defmt"] }
-
-
 
 [profile.release]
 debug = 2

@@ -3,7 +3,6 @@ use embassy_futures::{
     select::{select, Either},
     yield_now,
 };
-use embassy_rp::gpio::Output;
 use portable_atomic::AtomicU32;
 
 use crate::scpi::instrument::{AbortSignal, GpioState};
@@ -11,7 +10,7 @@ use crate::scpi::instrument::{AbortSignal, GpioState};
 #[embassy_executor::task(pool_size = 9)]
 pub async fn worker_gpio(
     channel: usize,
-    mut pin: Output<'static>,
+    pin: &'static mut (dyn crate::drivers::gpio::DigitalOutput + Send),
     signal: &'static GpioState,
     abort_signal: &'static AbortSignal,
     gpio_bitmap: &'static AtomicU32,
@@ -29,10 +28,10 @@ pub async fn worker_gpio(
         'run: loop {
             for step in seq.steps.iter() {
                 if step.state {
-                    pin.set_high();
+                    pin.set_state(true);
                     gpio_bitmap.fetch_or(bit, Ordering::AcqRel);
                 } else {
-                    pin.set_low();
+                    pin.set_state(false);
                     gpio_bitmap.fetch_and(!bit, Ordering::AcqRel);
                 }
 
@@ -58,7 +57,7 @@ pub async fn worker_gpio(
         }
 
         if aborted {
-            pin.set_low();
+            pin.set_state(false);
             gpio_bitmap.fetch_and(!bit, Ordering::AcqRel);
         }
 

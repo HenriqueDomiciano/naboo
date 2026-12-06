@@ -284,3 +284,69 @@ impl Command<Instrument<'_>> for CmdDigRepeat {
         resp.data(device.repeats[channel - 1]).finish()
     }
 }
+
+pub struct CmdRst;
+impl Command<Instrument<'_>> for CmdRst {
+    fn event(
+        &self,
+        device: &mut Instrument,
+        _ctx: &mut Context,
+        _params: Parameters,
+    ) -> scpi::error::Result<()> {
+        device.repeats = [1; CHANNEL_COUNT];
+        for i in 0..CHANNEL_COUNT {
+            device.queues[i].clear();
+            if device.execution_bitmap.load(Ordering::Acquire) & (1u32 << i) != 0 {
+                device.abort_signal[i].signal(());
+            }
+        }
+        device.gpio_bitmap.store(0, Ordering::Release);
+        Ok(())
+    }
+}
+
+pub struct CmdCls;
+impl Command<Instrument<'_>> for CmdCls {
+    fn event(
+        &self,
+        device: &mut Instrument,
+        _ctx: &mut Context,
+        _params: Parameters,
+    ) -> scpi::error::Result<()> {
+        device.errors.clear();
+        Ok(())
+    }
+}
+
+pub struct CmdOpcQuery;
+impl Command<Instrument<'_>> for CmdOpcQuery {
+    fn query(
+        &self,
+        device: &mut Instrument,
+        _ctx: &mut Context,
+        _params: Parameters,
+        mut resp: ResponseUnit,
+    ) -> scpi::error::Result<()> {
+        let busy = device.execution_bitmap.load(Ordering::Acquire) != 0;
+        resp.data(if busy { 0u8 } else { 1u8 }).finish()
+    }
+}
+
+pub struct CmdSystErrQuery;
+impl Command<Instrument<'_>> for CmdSystErrQuery {
+    fn query(
+        &self,
+        device: &mut Instrument,
+        _ctx: &mut Context,
+        _params: Parameters,
+        mut resp: ResponseUnit,
+    ) -> scpi::error::Result<()> {
+        if device.errors.is_empty() {
+            return resp.data(0i32).data("No error").finish();
+        }
+
+        let err = device.errors.remove(0);
+        let _ = err;
+        resp.data(-1i32).data("Execution error").finish()
+    }
+}
