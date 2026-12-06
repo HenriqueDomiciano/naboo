@@ -1,7 +1,9 @@
 use arrayvec::ArrayVec;
+use core::cell::RefCell;
 use core::result::Result::Ok;
 use core::sync::atomic::Ordering;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::signal::Signal;
 use heapless::Vec;
 use portable_atomic::AtomicU32;
@@ -11,30 +13,58 @@ use scpi::{
     tree::command::Command,
     Context, Device,
 };
+
 pub const CHANNEL_COUNT: usize = 9;
-pub type GpioState = Signal<CriticalSectionRawMutex, Sequence>;
+pub const QUEUE_LEN: usize = 256;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Step(u32); // bit 31 = state, bits 0..=30 = duration_ms
+impl Step {
+    pub const MAX_MS: u32 = 0x7FFF_FFFF;
+    pub fn new(state: bool, ms: u32) -> Self {
+        Self((ms & Self::MAX_MS) | ((state as u32) << 31))
+    }
+    pub fn state(self) -> bool {
+        self.0 >> 31 != 0
+    }
+    pub fn duration_ms(self) -> u32 {
+        self.0 & Self::MAX_MS
+    }
+}
+
+pub type Queue = Vec<Step, QUEUE_LEN>;
+pub type QueueCell = Mutex<CriticalSectionRawMutex, RefCell<Queue>>;
+
+// The signal now carries only the repeat count
+pub type GpioState = Signal<CriticalSectionRawMutex, u32>;
 pub type AbortSignal = Signal<CriticalSectionRawMutex, ()>;
 
-#[derive(Clone, Debug)]
-pub struct Sequence {
-    pub steps: Vec<Step, 256>,
-    pub repeat: u32,
-}
-
-#[derive(Clone, Debug)]
-pub struct Step {
-    pub state: bool,
-    pub duration_ms: u32,
-}
+// The single copy of all step data (~9 KB with 4-byte Steps)
+pub static QUEUES: [QueueCell; CHANNEL_COUNT] =
+    [const { Mutex::new(RefCell::new(Vec::new())) }; CHANNEL_COUNT];
 
 pub struct Instrument<'a> {
-    pub queues: [Vec<Step, 256>; CHANNEL_COUNT],
+    pub queues: &'a [QueueCell; CHANNEL_COUNT],
     pub errors: ArrayVec<Error, 8>,
     pub repeats: [u32; CHANNEL_COUNT],
     pub signals: &'a [GpioState; CHANNEL_COUNT],
     pub abort_signal: &'a [AbortSignal; CHANNEL_COUNT],
     pub gpio_bitmap: &'a AtomicU32,
     pub execution_bitmap: &'a AtomicU32,
+}
+
+impl Instrument<'_> {
+    fn get_channel(channel: usize) -> scpi::error::Result<usize> {
+        if channel == 0 || channel > CHANNEL_COUNT {
+            Err(Error::new(ErrorCode::IllegalParameterValue))
+        } else {
+            Ok(channel - 1)
+        }
+    }
+
+    fn is_running(&self, i: usize) -> bool {
+        self.execution_bitmap.load(Ordering::Acquire) & (1 << i) != 0
+    }
 }
 
 impl Device for Instrument<'_> {
@@ -64,16 +94,16 @@ impl Command<Instrument<'_>> for CmdDigState {
         _context: &mut scpi::prelude::Context,
         mut _params: scpi::tree::prelude::Parameters,
     ) -> scpi::error::Result<()> {
-        let channel: usize = _params.next_data().unwrap_or(0);
-        if channel == 0 || channel > CHANNEL_COUNT {
+        let i = Instrument::get_channel(_params.next_data().unwrap_or(0))?;
+        let ms: u32 = _params.next_data().unwrap_or(0);
+        if ms > Step::MAX_MS {
             return Err(Error::new(ErrorCode::IllegalParameterValue));
         }
-        let duration: u32 = _params.next_data().unwrap_or(0);
-        _device.queues[channel - 1]
-            .push(Step {
-                state: self.0,
-                duration_ms: duration,
-            })
+        if _device.is_running(i) {
+            return Err(Error::new(ErrorCode::ExecutionError));
+        }
+        _device.queues[i]
+            .lock(|q| q.borrow_mut().push(Step::new(self.0, ms)))
             .map_err(|_| Error::new(ErrorCode::OutOfMemory))
     }
 }
@@ -87,12 +117,13 @@ impl Command<Instrument<'_>> for CmdDigClear {
         _p: Parameters,
     ) -> scpi::error::Result<()> {
         _device.repeats = [1; CHANNEL_COUNT];
-        for queue in &mut _device.queues {
-            queue.clear();
+        for q in _device.queues {
+            q.lock(|q| q.borrow_mut().clear());
         }
         Ok(())
     }
 }
+
 pub struct CmdDigExec;
 impl Command<Instrument<'_>> for CmdDigExec {
     fn event(
@@ -113,7 +144,7 @@ impl Command<Instrument<'_>> for CmdDigExec {
 
         let mut mask: u32 = 0;
         for (i, queue) in device.queues.iter().enumerate() {
-            if !queue.is_empty() && selected & (1 << i) != 0 {
+            if selected & (1 << i) != 0 && !queue.lock(|q| q.borrow().is_empty()) {
                 mask |= 1 << i;
             }
         }
@@ -131,10 +162,7 @@ impl Command<Instrument<'_>> for CmdDigExec {
 
         for i in 0..CHANNEL_COUNT {
             if mask & (1 << i) != 0 {
-                device.signals[i].signal(Sequence {
-                    steps: device.queues[i].clone(),
-                    repeat: device.repeats[i],
-                });
+                device.signals[i].signal(device.repeats[i]);
             }
         }
         Ok(())
@@ -162,27 +190,26 @@ pub struct CmdDigQueueQuery;
 impl Command<Instrument<'_>> for CmdDigQueueQuery {
     fn query(
         &self,
-        device: &mut Instrument,
+        _device: &mut Instrument,
         _ctx: &mut Context,
-        mut params: Parameters,
-        mut resp: ResponseUnit,
+        mut _params: Parameters,
+        mut _resp: ResponseUnit,
     ) -> scpi::error::Result<()> {
-        let channel: usize = params
-            .next_data()
-            .map_err(|_| Error::new(ErrorCode::MissingParameter))?;
-        if channel == 0 || channel > CHANNEL_COUNT {
-            return Err(Error::new(ErrorCode::IllegalParameterValue));
+        let i = Instrument::get_channel(
+            _params
+                .next_data()
+                .map_err(|_| Error::new(ErrorCode::MissingParameter))?,
+        )?;
+        let len = _device.queues[i].lock(|q| q.borrow().len());
+        if len == 0 {
+            return _resp.data(0u8).finish();
         }
-
-        let queue = &device.queues[channel - 1];
-        if queue.is_empty() {
-            return resp.data(0u8).finish();
+        for n in 0..len {
+            if let Some(s) = _device.queues[i].lock(|q| q.borrow().get(n).copied()) {
+                _resp.data(u8::from(s.state())).data(s.duration_ms());
+            }
         }
-
-        for step in queue.iter() {
-            resp.data(u8::from(step.state)).data(step.duration_ms);
-        }
-        resp.finish()
+        _resp.finish()
     }
 }
 
@@ -208,12 +235,9 @@ impl Command<Instrument<'_>> for CmdDigClearQueue {
         _ctx: &mut Context,
         mut _params: Parameters,
     ) -> scpi::error::Result<()> {
-        let channel = _params.next_data().unwrap_or(0);
-        if channel == 0 || channel > CHANNEL_COUNT {
-            return Err(Error::new(ErrorCode::IllegalParameterValue));
-        }
-        _device.queues[channel - 1].clear();
-        _device.repeats[channel - 1] = 1;
+        let i = Instrument::get_channel(_params.next_data().unwrap_or(0))?;
+        _device.queues[i].lock(|q| q.borrow_mut().clear());
+        _device.repeats[i] = 1;
         Ok(())
     }
 }
@@ -295,10 +319,10 @@ impl Command<Instrument<'_>> for CmdRst {
     ) -> scpi::error::Result<()> {
         device.repeats = [1; CHANNEL_COUNT];
         for i in 0..CHANNEL_COUNT {
-            device.queues[i].clear();
-            if device.execution_bitmap.load(Ordering::Acquire) & (1u32 << i) != 0 {
+            if device.is_running(i) {
                 device.abort_signal[i].signal(());
             }
+            device.queues[i].lock(|q| q.borrow_mut().clear());
         }
         device.gpio_bitmap.store(0, Ordering::Release);
         Ok(())

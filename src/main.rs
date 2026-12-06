@@ -19,7 +19,7 @@ use crate::drivers::gpio::DigitalOutput;
 use crate::scpi::instrument::{
     AbortSignal, CmdCls, CmdDigAbort, CmdDigClear, CmdDigClearQueue, CmdDigExec,
     CmdDigExecStateQuery, CmdDigQuery, CmdDigQueueQuery, CmdDigRepeat, CmdDigState, CmdIdn,
-    CmdOpcQuery, CmdRst, CmdSystErrQuery, GpioState, Instrument, CHANNEL_COUNT,
+    CmdOpcQuery, CmdRst, CmdSystErrQuery, GpioState, Instrument, CHANNEL_COUNT,QUEUES
 };
 
 type DynPin = &'static mut (dyn DigitalOutput + Send + 'static);
@@ -149,7 +149,7 @@ async fn main(spawner: Spawner) {
         ABORT_SIGNAL_CELL.init([const { Signal::new() }; CHANNEL_COUNT]);
 
     let instrument: &mut Instrument<'static> = INSTRUMENT_CELL.init(Instrument {
-        queues: core::array::from_fn(|_| heapless::Vec::new()),
+        queues: &QUEUES,
         errors: ArrayVec::new(),
         signals,
         repeats: [1; CHANNEL_COUNT],
@@ -174,6 +174,7 @@ async fn main(spawner: Spawner) {
                 pin,
                 &signals[channel],
                 &abort_signals[channel],
+                &QUEUES[channel],
                 &GPIO_BITMAP,
                 &EXECUTION_BITMAP,
             )
