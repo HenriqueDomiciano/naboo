@@ -18,24 +18,34 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-          targets: thumbv6m-none-eabi
+          targets: thumbv6m-none-eabi, thumbv7m-none-eabi
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --release --target thumbv6m-none-eabi -- -D warnings
+        with:
+          key: check-targets
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Clippy RP2040
+        run: cargo clippy --release --target thumbv6m-none-eabi --no-default-features --features board-rp -- -D warnings
+      - name: Clippy STM32L152RE
+        run: cargo clippy --release --target thumbv7m-none-eabi --no-default-features --features board-stm32 -- -D warnings
 
   build:
     needs: check
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
-          # one entry per firmware image
-          - name: naboo-fw
-            bin: naboo            # [[bin]] name in Cargo.toml
+          - name: naboo-rp2040
+            bin: naboo
             target: thumbv6m-none-eabi
-          # - name: naboo-fw-v2
-          #   bin: naboo_v2
-          #   target: thumbv7em-none-eabihf
+            cargo_args: --no-default-features --features board-rp
+            uf2: true
+          - name: naboo-stm32l152re
+            bin: naboo
+            target: thumbv7m-none-eabi
+            cargo_args: --no-default-features --features board-stm32
+            uf2: false
     steps:
       - uses: actions/checkout@v4
 
@@ -52,19 +62,25 @@ jobs:
         with:
           targets: ${{ matrix.target }}
           components: llvm-tools
+
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-binutils
-      
-      - name: Install dependencies
-        run: sudo apt-get install -y libudev-dev pkg-config
-      
-      - name: Build
-        run: cargo build --release --target ${{ matrix.target }} --bin ${{ matrix.bin }}
 
-      - name: Install elf2uf2
-        run: cargo install elf2uf2-rs --locked
+      - if: matrix.uf2
+        uses: taiki-e/install-action@v2
+        with:
+          tool: elf2uf2-rs
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }} ${{ matrix.cargo_args }} --bin ${{ matrix.bin }}
 
       - name: Package images
         run: |
@@ -72,9 +88,11 @@ jobs:
           NAME="${{ matrix.name }}-${GITHUB_REF_NAME}"
           ELF="target/${{ matrix.target }}/release/${{ matrix.bin }}"
           cp "$ELF" "out/$NAME.elf"
-          cargo objcopy --release --target ${{ matrix.target }} --bin ${{ matrix.bin }} -- -O binary "out/$NAME.bin"
-          cargo objcopy --release --target ${{ matrix.target }} --bin ${{ matrix.bin }} -- -O ihex   "out/$NAME.hex"
-          elf2uf2-rs "$ELF" "out/$NAME.uf2"
+          cargo objcopy --release --target ${{ matrix.target }} ${{ matrix.cargo_args }} --bin ${{ matrix.bin }} -- -O binary "out/$NAME.bin"
+          cargo objcopy --release --target ${{ matrix.target }} ${{ matrix.cargo_args }} --bin ${{ matrix.bin }} -- -O ihex "out/$NAME.hex"
+          if [ "${{ matrix.uf2 }}" = "true" ]; then
+            elf2uf2-rs "$ELF" "out/$NAME.uf2"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -85,7 +103,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write     # required to create the release
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -100,4 +118,4 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}   # v1.0.0-rc1 → pre-release
+          prerelease: ${{ contains(github.ref_name, '-') }}

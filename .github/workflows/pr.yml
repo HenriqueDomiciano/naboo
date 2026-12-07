@@ -1,0 +1,50 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --check
+
+  build-check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: rp2040
+            target: thumbv6m-none-eabi
+            cargo_args: --no-default-features --features board-rp
+          - name: stm32l152re
+            target: thumbv7m-none-eabi
+            cargo_args: --no-default-features --features board-stm32
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: pr-${{ matrix.name }}
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+      - name: Clippy
+        run: cargo clippy --release --target ${{ matrix.target }} ${{ matrix.cargo_args }} -- -D warnings
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }} ${{ matrix.cargo_args }}
