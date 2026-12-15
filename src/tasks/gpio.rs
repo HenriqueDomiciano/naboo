@@ -6,18 +6,17 @@ use embassy_futures::{
 use heapless::Vec;
 use portable_atomic::AtomicU32;
 
-use crate::scpi::instrument::{AbortSignal, GpioState, QueueCell, Step, QUEUE_LEN};
+use crate::{drivers::gpio::DigitalOutput, scpi::instrument::{AbortSignal, GpioState, QUEUE_LEN, QueueCell, Step}};
 
-#[embassy_executor::task(pool_size = 9)]
-pub async fn worker_gpio(
+pub async fn worker_gpio<T: DigitalOutput + Send>(
     channel: usize,
-    pin: &'static mut (dyn crate::drivers::gpio::DigitalOutput + Send),
+    pin: &mut T,
     signal: &'static GpioState,
     abort_signal: &'static AbortSignal,
     queue: &'static QueueCell,
     gpio_bitmap: &'static AtomicU32,
     execution_bitmap: &'static AtomicU32,
-) {
+) -> ! {
     let bit = 1u32 << channel;
 
     loop {
