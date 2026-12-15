@@ -149,7 +149,15 @@ async fn main(spawner: Spawner) {
         execution_bitmap: &EXECUTION_BITMAP,
     });
     let board = Board::init_default();
-    board.spawn_tasks(spawner, instrument, signals, abort_signals, &QUEUES, &GPIO_BITMAP, &EXECUTION_BITMAP);
+    board.spawn_tasks(
+        spawner,
+        instrument,
+        signals,
+        abort_signals,
+        &QUEUES,
+        &GPIO_BITMAP,
+        &EXECUTION_BITMAP,
+    );
     loop {
         embassy_time::Timer::after_secs(1).await;
     }

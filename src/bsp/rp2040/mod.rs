@@ -9,10 +9,13 @@ use embassy_rp::{
 use portable_atomic::AtomicU32;
 
 use crate::{
-    bsp::BoardSupport, drivers::{
+    bsp::BoardSupport,
+    drivers::{
         gpio::Rp2040Output,
         usb::{UsbCdcTransport, UsbStack},
-    }, scpi::instrument::{AbortSignal, CHANNEL_COUNT, GpioState, Instrument, QueueCell}, tasks::{blink::blink_task, gpio::worker_gpio, scpi::run_scpi},
+    },
+    scpi::instrument::{AbortSignal, GpioState, Instrument, QueueCell, CHANNEL_COUNT},
+    tasks::{blink::blink_task, gpio::worker_gpio, scpi::run_scpi},
 };
 
 bind_interrupts!(struct Irqs {
@@ -123,7 +126,6 @@ async fn rp_gpio_task(
 }
 
 #[embassy_executor::task]
-async fn rp_led_task(led_pin : Rp2040Output) 
-{
-    blink_task(led_pin).await 
+async fn rp_led_task(led_pin: Rp2040Output) {
+    blink_task(led_pin).await
 }

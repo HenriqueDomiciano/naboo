@@ -1,8 +1,11 @@
 use crate::{
-    bsp::BoardSupport, drivers::{
+    bsp::BoardSupport,
+    drivers::{
         gpio::Stm32Output, // your DigitalOutput wrapper
         uart::{Stm32Uart, UartTransport},
-    }, scpi::instrument::{AbortSignal, CHANNEL_COUNT, GpioState, Instrument, QueueCell}, tasks::{blink::blink_task, gpio::worker_gpio, scpi::run_scpi},
+    },
+    scpi::instrument::{AbortSignal, GpioState, Instrument, QueueCell, CHANNEL_COUNT},
+    tasks::{blink::blink_task, gpio::worker_gpio, scpi::run_scpi},
 };
 use embassy_executor::Spawner;
 use embassy_stm32::{
@@ -80,7 +83,7 @@ impl BoardSupport for Board {
         gpio_bitmap: &'static AtomicU32,
         execution_bitmap: &'static AtomicU32,
     ) {
-        spawner.spawn(stm32_scpi_task(self.transport,instrument).unwrap());
+        spawner.spawn(stm32_scpi_task(self.transport, instrument).unwrap());
         for (channel, gpio) in self.gpios.into_iter().enumerate() {
             spawner.spawn(
                 stm32_gpio_task(
@@ -130,7 +133,6 @@ async fn stm32_gpio_task(
 }
 
 #[embassy_executor::task]
-async fn stm32_led_task(led_pin : Stm32Output) 
-{
-    blink_task(led_pin).await 
+async fn stm32_led_task(led_pin: Stm32Output) {
+    blink_task(led_pin).await
 }

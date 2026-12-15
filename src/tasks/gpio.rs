@@ -6,7 +6,10 @@ use embassy_futures::{
 use heapless::Vec;
 use portable_atomic::AtomicU32;
 
-use crate::{drivers::gpio::DigitalOutput, scpi::instrument::{AbortSignal, GpioState, QUEUE_LEN, QueueCell, Step}};
+use crate::{
+    drivers::gpio::DigitalOutput,
+    scpi::instrument::{AbortSignal, GpioState, QueueCell, Step, QUEUE_LEN},
+};
 
 pub async fn worker_gpio<T: DigitalOutput + Send>(
     channel: usize,

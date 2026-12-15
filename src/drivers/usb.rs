@@ -27,7 +27,7 @@ impl<D: Driver<'static> + 'static> ScpiTransport for UsbCdcTransport<D> {
             self.cdc.write_packet(chunk).await?;
         }
         if data.len().is_multiple_of(USB_CHUNK_SIZE) {
-          self.cdc.write_packet(&[]).await?;   
+            self.cdc.write_packet(&[]).await?;
         }
         Ok(())
     }
