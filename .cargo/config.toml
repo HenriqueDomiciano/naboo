@@ -14,10 +14,5 @@ rustflags = [
   "-C", "link-arg=-Tdefmt.x",
 ]
 
-[target.x86_64-unknown-linux-gnu]
-rustflags = [
-  "-C", "panic=unwind",
-]
-
 [env]
 DEFMT_LOG = "info"

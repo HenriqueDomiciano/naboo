@@ -1,6 +1,6 @@
 use crate::{
     drivers::gpio::DigitalOutput,
-    scpi::instrument::{Instrument, CHANNEL_COUNT},
+    scpi::instrument::{AbortSignal, GpioState, Instrument, QueueCell, CHANNEL_COUNT},
 };
 use embassy_executor::Spawner;
 
@@ -14,17 +14,22 @@ pub trait BoardSupport: Sized {
         Self::init(Self::Config::default())
     }
 
-    /// Splits out board-agnostic hardware (GPIOs/LED) for shared tasks,
-    /// while spawning board-specific transport tasks (USB, UART, etc.).
-    fn spawn_transport_tasks(
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_tasks(
         self,
         spawner: Spawner,
         instrument: &'static mut Instrument<'static>,
-    ) -> ([Self::Gpio; CHANNEL_COUNT], Self::Gpio);
+        signal: &'static [GpioState; CHANNEL_COUNT],
+        abort_signal: &'static [AbortSignal; CHANNEL_COUNT],
+        queue: &'static [QueueCell; CHANNEL_COUNT],
+        gpio_bitmap: &'static AtomicU32,
+        execution_bitmap: &'static AtomicU32,
+    );
 }
 
 #[cfg(feature = "board-rp")]
 mod rp2040;
+use portable_atomic::AtomicU32;
 #[cfg(feature = "board-rp")]
 pub use rp2040::Board;
 

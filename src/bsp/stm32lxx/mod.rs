@@ -4,8 +4,8 @@ use crate::{
         gpio::Stm32Output, // your DigitalOutput wrapper
         uart::{Stm32Uart, UartTransport},
     },
-    scpi::instrument::{Instrument, CHANNEL_COUNT},
-    tasks::scpi::run_scpi,
+    scpi::instrument::{AbortSignal, GpioState, Instrument, QueueCell, CHANNEL_COUNT},
+    tasks::{blink::blink_task, gpio::worker_gpio, scpi::run_scpi},
 };
 use embassy_executor::Spawner;
 use embassy_stm32::{
@@ -15,6 +15,7 @@ use embassy_stm32::{
     peripherals, usart, Config,
 };
 
+use portable_atomic::AtomicU32;
 use static_cell::StaticCell;
 
 static UART_RX_BUF: StaticCell<[u8; 4096]> = StaticCell::new();
@@ -72,13 +73,32 @@ impl BoardSupport for Board {
         }
     }
 
-    fn spawn_transport_tasks(
+    fn spawn_tasks(
         self,
         spawner: Spawner,
         instrument: &'static mut Instrument<'static>,
-    ) -> ([Self::Gpio; CHANNEL_COUNT], Self::Gpio) {
+        signal: &'static [GpioState; CHANNEL_COUNT],
+        abort_signal: &'static [AbortSignal; CHANNEL_COUNT],
+        queue: &'static [QueueCell; CHANNEL_COUNT],
+        gpio_bitmap: &'static AtomicU32,
+        execution_bitmap: &'static AtomicU32,
+    ) {
         spawner.spawn(stm32_scpi_task(self.transport, instrument).unwrap());
-        (self.gpios, self.led_input)
+        for (channel, gpio) in self.gpios.into_iter().enumerate() {
+            spawner.spawn(
+                stm32_gpio_task(
+                    channel,
+                    gpio,
+                    &signal[channel],
+                    &abort_signal[channel],
+                    &queue[channel],
+                    gpio_bitmap,
+                    execution_bitmap,
+                )
+                .unwrap(),
+            );
+        }
+        spawner.spawn(stm32_led_task(self.led_input).unwrap());
     }
 }
 
@@ -88,4 +108,31 @@ async fn stm32_scpi_task(
     instrument: &'static mut Instrument<'static>,
 ) -> ! {
     run_scpi(transport, instrument).await
+}
+
+#[embassy_executor::task(pool_size = CHANNEL_COUNT)]
+async fn stm32_gpio_task(
+    channel: usize,
+    mut pin: Stm32Output,
+    signal: &'static GpioState,
+    abort_signal: &'static AbortSignal,
+    queue: &'static QueueCell,
+    gpio_bitmap: &'static AtomicU32,
+    execution_bitmap: &'static AtomicU32,
+) -> ! {
+    worker_gpio(
+        channel,
+        &mut pin,
+        signal,
+        abort_signal,
+        queue,
+        gpio_bitmap,
+        execution_bitmap,
+    )
+    .await
+}
+
+#[embassy_executor::task]
+async fn stm32_led_task(led_pin: Stm32Output) {
+    blink_task(led_pin).await
 }

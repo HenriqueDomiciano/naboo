@@ -15,20 +15,11 @@ mod scpi;
 mod tasks;
 
 use crate::bsp::{Board, BoardSupport as _};
-use crate::drivers::gpio::DigitalOutput;
 use crate::scpi::instrument::{
     AbortSignal, CmdCls, CmdDigAbort, CmdDigClear, CmdDigClearQueue, CmdDigExec,
     CmdDigExecStateQuery, CmdDigQuery, CmdDigQueueQuery, CmdDigRepeat, CmdDigState, CmdIdn,
     CmdOpcQuery, CmdRst, CmdSystErrQuery, GpioState, Instrument, CHANNEL_COUNT, QUEUES,
 };
-
-type DynPin = &'static mut (dyn DigitalOutput + Send + 'static);
-type PinStorage = <Board as crate::bsp::BoardSupport>::Gpio;
-
-static PIN_CELLS: [StaticCell<PinStorage>; CHANNEL_COUNT] =
-    [const { StaticCell::new() }; CHANNEL_COUNT];
-
-static LED_CELL: StaticCell<PinStorage> = StaticCell::new();
 
 #[defmt::panic_handler]
 fn defmt_panic() -> ! {
@@ -158,30 +149,15 @@ async fn main(spawner: Spawner) {
         execution_bitmap: &EXECUTION_BITMAP,
     });
     let board = Board::init_default();
-    let (gpios, led_input) = board.spawn_transport_tasks(spawner, instrument);
-
-    let led_gpio_ref: &'static mut PinStorage = LED_CELL.init(led_input);
-    let led_gpio_static: DynPin = led_gpio_ref;
-    tasks::blink::spawn(spawner, led_gpio_static);
-
-    for (channel, gpio) in gpios.into_iter().enumerate() {
-        let pin_ref: &'static mut PinStorage = PIN_CELLS[channel].init(gpio);
-        let pin: DynPin = pin_ref;
-
-        spawner.spawn(
-            tasks::gpio::worker_gpio(
-                channel,
-                pin,
-                &signals[channel],
-                &abort_signals[channel],
-                &QUEUES[channel],
-                &GPIO_BITMAP,
-                &EXECUTION_BITMAP,
-            )
-            .unwrap(),
-        )
-    }
-
+    board.spawn_tasks(
+        spawner,
+        instrument,
+        signals,
+        abort_signals,
+        &QUEUES,
+        &GPIO_BITMAP,
+        &EXECUTION_BITMAP,
+    );
     loop {
         embassy_time::Timer::after_secs(1).await;
     }
